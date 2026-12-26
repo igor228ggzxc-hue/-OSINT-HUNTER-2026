@@ -9,18 +9,17 @@
 <body>
   <main class="shell">
     <header class="topbar">
-      <div class="brand"><span class="mark">OH</span><div><b>OSINT HUNTER</b><small>PERSONAL INTELLIGENCE WORKSPACE</small></div></div>
-      <span class="status"><i></i> PUBLIC SEARCH</span>
+      <div class="brand"><span class="mark">OH</span><div><b>OSINT HUNTER</b><small>AUTOMATIC PUBLIC-SOURCE SEARCH</small></div></div>
+      <span class="status"><i></i> AUTO DETECT</span>
     </header>
 
     <section class="hero">
       <p class="eyebrow">AUTHORIZED PUBLIC-SOURCE RESEARCH</p>
-      <h1>Find what’s <em>public.</em></h1>
-      <p class="intro">Поиск по открытым публикациям, сайтам и публичной информации. Результаты — зацепки для проверки, а не подтверждённые факты.</p>
+      <h1>One input. <em>Open sources.</em></h1>
+      <p class="intro">Вставь имя, никнейм, email, телефон или сайт. Система сама определит тип запроса, выполнит подходящий поиск и соберёт найденные публичные источники.</p>
       <form class="search" method="post" action="/search">
-        <select name="search_mode" aria-label="Режим поиска"><option value="web" {% if search_mode != "social" %}selected{% endif %}>Весь открытый веб</option><option value="social" {% if search_mode == "social" %}selected{% endif %}>Публичные соцпрофили</option></select>
-        <input name="query" maxlength="180" value="{{ query }}" placeholder="{% if search_mode == 'social' %}Публичный никнейм, например nasa{% else %}Например: официальные публикации NASA{% endif %}" required>
-        <button type="submit">ИСКАТЬ <span>↗</span></button>
+        <input name="query" maxlength="180" value="{{ query }}" placeholder="Имя, @username, email, телефон или домен…" required>
+        <button type="submit">НАЙТИ <span>↗</span></button>
       </form>
       <p class="hint">Не вводите пароли, номера документов, домашние адреса или другие чувствительные данные.</p>
     </section>
@@ -29,24 +28,24 @@
     {% if results %}
       <section class="results">
         <div class="section-head"><div><p class="eyebrow">SEARCH OUTPUT</p><h2>Найденные источники</h2></div><span class="count">{{ results|length }} RESULTS</span></div>
+        {% if detected_label %}<p class="notice">Автоматически определено: <b>{{ detected_label }}</b></p>{% endif %}
         {% for item in results %}
           <article class="result">
-            <div class="domain">{{ item.source_type or "Открытый источник" }} · {{ item.domain }}</div>
+            <div class="domain">{{ item.source_type }} · {{ item.domain }}</div>
             <h3><a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
             <p>{{ item.snippet }}</p>
             <a class="source" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">ОТКРЫТЬ ИСТОЧНИК ↗</a>
           </article>
         {% endfor %}
-        <p class="disclaimer">Проверяйте дату, автора и первоисточник. Совпадение имени не доказывает личность или причастность.</p>
+        <p class="disclaimer">Совпадение имени или контакта не доказывает, что найденные страницы принадлежат одному человеку. Проверяйте первоисточники.</p>
+        <p><a class="source" href="/report?query={{ query|urlencode }}">СКАЧАТЬ ОТЧЁТ PDF ↓</a></p>
       </section>
     {% elif query and not error %}<section class="notice">По этому запросу результатов не найдено.</section>{% endif %}
 
-
-
     <section class="guardrails">
-      <div class="shield">◇</div><div><b>Privacy by design</b><p>Используйте только законно полученные материалы и подтверждённое согласие. Загруженные файлы не сохраняются; извлечённый текст не записывается в базу. На бесплатном Render локальная база может сбрасываться при перезапуске или новом деплое.</p></div>
+      <div class="shield">◇</div><div><b>Privacy by design</b><p>Поиск работает только с открытыми публикациями и индексируемыми страницами. Он не получает доступ к закрытым аккаунтам и не устанавливает владельца частного номера или email. Результаты — поисковые совпадения, а не подтверждённое досье.</p></div>
     </section>
-    <footer>OSINT HUNTER WEB <span>v1.3.0 · PUBLIC SOURCE SEARCH</span></footer>
+    <footer>OSINT HUNTER WEB <span>v1.4.0 · AUTO-DETECT + PDF REPORT</span></footer>
   </main>
 </body>
 </html>
