@@ -18,7 +18,8 @@
       <h1>Find what’s <em>public.</em></h1>
       <p class="intro">Поиск по открытым публикациям, сайтам и публичной информации. Результаты — зацепки для проверки, а не подтверждённые факты.</p>
       <form class="search" method="post" action="/search">
-        <input name="query" maxlength="180" value="{{ query }}" placeholder="Например: официальные публикации NASA" required>
+        <select name="search_mode" aria-label="Режим поиска"><option value="web" {% if search_mode != "social" %}selected{% endif %}>Весь открытый веб</option><option value="social" {% if search_mode == "social" %}selected{% endif %}>Публичные соцпрофили</option></select>
+        <input name="query" maxlength="180" value="{{ query }}" placeholder="{% if search_mode == 'social' %}Публичный никнейм, например nasa{% else %}Например: официальные публикации NASA{% endif %}" required>
         <button type="submit">ИСКАТЬ <span>↗</span></button>
       </form>
       <p class="hint">Не вводите пароли, номера документов, домашние адреса или другие чувствительные данные.</p>
@@ -30,7 +31,7 @@
         <div class="section-head"><div><p class="eyebrow">SEARCH OUTPUT</p><h2>Найденные источники</h2></div><span class="count">{{ results|length }} RESULTS</span></div>
         {% for item in results %}
           <article class="result">
-            <div class="domain">{{ item.domain }}</div>
+            <div class="domain">{{ item.source_type or "Открытый источник" }} · {{ item.domain }}</div>
             <h3><a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
             <p>{{ item.snippet }}</p>
             <a class="source" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">ОТКРЫТЬ ИСТОЧНИК ↗</a>
@@ -81,7 +82,7 @@
     <section class="guardrails">
       <div class="shield">◇</div><div><b>Privacy by design</b><p>Используйте только законно полученные материалы и подтверждённое согласие. Загруженные файлы не сохраняются; извлечённый текст не записывается в базу. На бесплатном Render локальная база может сбрасываться при перезапуске или новом деплое.</p></div>
     </section>
-    <footer>OSINT HUNTER WEB <span>v1.1.0 · PERSONAL INSTANCE</span></footer>
+    <footer>OSINT HUNTER WEB <span>v1.2.0 · PUBLIC SOURCE SEARCH</span></footer>
   </main>
 </body>
 </html>
