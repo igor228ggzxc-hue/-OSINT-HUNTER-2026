@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход · OSINT Hunter</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .login-wrap{min-height:75vh;display:grid;place-items:center}
+    .login-card{width:min(100%,440px);padding:32px;background:#11151d;border:1px solid #29313e;border-radius:18px}
+    .login-card h1{margin:8px 0 6px}.login-card label{display:block;margin:18px 0 7px;color:#cbd2df}
+    .login-card input{width:100%;box-sizing:border-box;padding:14px;border:1px solid #3a4352;border-radius:9px;background:#090d13;color:#fff;font-size:16px}
+    .login-card button{width:100%;margin-top:22px;padding:14px;border:0;border-radius:9px;background:#e33c45;color:white;font-weight:800}
+    .login-error{margin-top:16px;padding:12px;border:1px solid #a93c45;background:#35191e;color:#ffd9dc;border-radius:9px}
+    .login-help{color:#929dad;font-size:13px;line-height:1.5;margin-top:16px}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar"><div class="brand"><span class="mark">OH</span><div><b>OSINT HUNTER</b><small>SECURE PERSONAL WORKSPACE</small></div></div><span class="status"><i></i> PRIVATE INSTANCE</span></header>
+    <section class="login-wrap">
+      <form class="login-card" method="post" action="/login">
+        <p class="eyebrow">AUTHENTICATION</p>
+        <h1>С возвращением</h1>
+        <p class="intro">Войдите в личную панель OSINT Hunter.</p>
+        {% if error %}<div class="login-error" role="alert">{{ error }}</div>{% endif %}
+        <label for="username">Логин</label>
+        <input id="username" name="username" autocomplete="username" required autofocus>
+        <label for="password">Пароль</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="submit">ВОЙТИ</button>
+        <p class="login-help">Если данные не подходят, проверьте раскладку клавиатуры и отсутствие пробелов в начале или конце логина.</p>
+      </form>
+    </section>
+    <footer>OSINT HUNTER WEB <span>PRIVATE INSTANCE</span></footer>
+  </main>
+</body>
+</html>
