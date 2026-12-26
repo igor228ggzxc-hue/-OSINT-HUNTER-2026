@@ -13,9 +13,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
-WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET")
-PUBLIC_URL = os.getenv("RENDER_EXTERNAL_URL")
+TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
+WEBHOOK_SECRET = (os.getenv("WEBHOOK_SECRET") or "").strip()
+PUBLIC_URL = (os.getenv("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
