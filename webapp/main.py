@@ -1,5 +1,6 @@
 import io
 import re
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -19,11 +20,13 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 from unidecode import unidecode
 from xml.sax.saxutils import escape
 
+logger = logging.getLogger(__name__)
+
 BASE_DIR = Path(__file__).resolve().parent
 MAX_QUERY_LENGTH = 180
 MAX_RESULTS = 12
 SOCIAL_SITES = ["instagram.com", "tiktok.com", "x.com", "youtube.com", "reddit.com", "github.com", "t.me", "facebook.com"]
-app = FastAPI(title="OSINT Hunter Web", version="1.5.0")
+app = FastAPI(title="OSINT Hunter Web", version="1.5.1")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
@@ -99,9 +102,22 @@ def collect_results(query: str, mode: str = "auto") -> tuple[str, str, list]:
 
     search_queries = [f"site:{site} {search_term}" for site in SOCIAL_SITES]
     results, seen = [], set()
-    with DDGS(timeout=25) as ddgs:
+    successful_queries = 0
+    failed_queries = 0
+    # Use several independent search backends in order. A temporary outage or
+    # rate limit at one engine must not abort the entire eight-platform lookup.
+    backend_chain = "google, brave, bing, yahoo, yandex"
+    with DDGS(timeout=15) as ddgs:
         for search_query in search_queries:
-            for item in ddgs.text(search_query, max_results=4):
+            try:
+                items = ddgs.text(search_query, max_results=4, backend=backend_chain, region="wt-wt")
+                successful_queries += 1
+            except Exception as exc:
+                failed_queries += 1
+                logger.warning("Search backend failed for one platform query: %s", type(exc).__name__)
+                continue
+
+            for item in items:
                 url = str(item.get("href") or "").strip()
                 parsed = urlparse(url)
                 if parsed.scheme not in ("http", "https") or not parsed.hostname:
@@ -123,6 +139,9 @@ def collect_results(query: str, mode: str = "auto") -> tuple[str, str, list]:
                     break
             if len(results) >= MAX_RESULTS:
                 break
+
+    if successful_queries == 0 and failed_queries:
+        raise RuntimeError("All public search backends failed")
     return kind, label, results
 
 
@@ -148,7 +167,8 @@ def search(request: Request, query: str = Form(...)):
         try:
             detected_kind, detected_label, results = collect_results(query)
         except Exception:
-            error = "Поисковый провайдер временно недоступен. Попробуйте позже."
+            logger.exception("Public search request failed")
+            error = "Сейчас поисковые службы не ответили. Попробуйте ещё раз через минуту."
     return templates.TemplateResponse(request=request, name="index.html", context={
         "request": request, "results": results, "query": query, "error": error,
         "detected_label": detected_label, "detected_kind": detected_kind
@@ -163,7 +183,8 @@ def report(query: str):
     try:
         kind, label, results = collect_results(query)
     except Exception:
-        return HTMLResponse("Поисковый провайдер временно недоступен. Не удалось сформировать отчёт.", status_code=503)
+        logger.exception("PDF report search failed")
+        return HTMLResponse("Сейчас поисковые службы не ответили. Не удалось сформировать отчёт.", status_code=503)
 
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=18*mm, leftMargin=18*mm, topMargin=16*mm, bottomMargin=16*mm)
@@ -206,4 +227,4 @@ def report(query: str):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "osint-hunter-web", "version": "1.5.0"}
+    return {"status": "ok", "service": "osint-hunter-web", "version": "1.5.1"}
