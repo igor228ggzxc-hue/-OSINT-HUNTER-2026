@@ -73,13 +73,13 @@ def _matches_query(query: str, item: dict, kind: str) -> bool:
     if kind == "email":
         return query.casefold() in haystack
     if kind == "phone":
-        digits = re.sub(r"\\D", "", query)
-        found_digits = re.sub(r"\\D", "", haystack)
+        digits = re.sub(r"\D", "", query)
+        found_digits = re.sub(r"\D", "", haystack)
         return len(digits) >= 7 and digits in found_digits
     if kind == "domain":
         host = (urlparse(query if "://" in query else "https://" + query).hostname or query).casefold()
         return host in haystack
-    tokens = [t.casefold() for t in re.findall(r"[\\w@.-]+", query) if len(t) > 1]
+    tokens = [t.casefold() for t in re.findall(r"[\w@.-]+", query) if len(t) > 1]
     return bool(tokens) and all(token in haystack for token in tokens)
 
 
