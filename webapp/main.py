@@ -12,6 +12,7 @@ from ddgs import DDGS
 from docx import Document
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
+from starlette.middleware.sessions import SessionMiddleware
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -28,7 +29,8 @@ MAX_RESULTS = 12
 SOCIAL_SITES = ["instagram.com", "tiktok.com", "x.com", "youtube.com", "reddit.com", "github.com", "t.me", "facebook.com"]
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
-app = FastAPI(title="OSINT Hunter Web", version="1.1.0")
+app = FastAPI(title="OSINT Hunter Web", version="1.2.0")
+app.add_middleware(SessionMiddleware, secret_key=os.getenv("OSINT_SESSION_SECRET") or APP_PASSWORD or "temporary-login-disabled", https_only=True, same_site="lax", max_age=60 * 60 * 8)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 security = HTTPBasic()
@@ -67,21 +69,51 @@ def init_db():
 init_db()
 
 
-def require_login(credentials: HTTPBasicCredentials = Depends(security)) -> str:
+def require_login(request: Request) -> str:
     if not APP_PASSWORD:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Set OSINT_WEB_PASSWORD in the service environment.",
+            detail="Вход временно недоступен: администратор не настроил пароль.",
         )
-    user_ok = hmac.compare_digest(credentials.username, APP_USER)
-    password_ok = hmac.compare_digest(credentials.password, APP_PASSWORD)
-    if not (user_ok and password_ok):
+    username = request.session.get("username")
+    if not username or not hmac.compare_digest(str(username), APP_USER):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required",
-            headers={"WWW-Authenticate": "Basic"},
+            status_code=status.HTTP_303_SEE_OTHER,
+            headers={"Location": "/login"},
         )
-    return credentials.username
+    return username
+
+
+@app.get("/login", response_class=HTMLResponse)
+def login_page(request: Request, error: str = ""):
+    if request.session.get("username") == APP_USER:
+        return RedirectResponse("/", status_code=303)
+    return templates.TemplateResponse("login.html", {"request": request, "error": error})
+
+
+@app.post("/login", response_class=HTMLResponse)
+def login(request: Request, username: str = Form(...), password: str = Form(...)):
+    if not APP_PASSWORD:
+        return templates.TemplateResponse("login.html", {
+            "request": request,
+            "error": "Вход временно недоступен. Пароль сервера ещё не настроен.",
+        }, status_code=503)
+    user_ok = hmac.compare_digest(username.strip(), APP_USER)
+    password_ok = hmac.compare_digest(password, APP_PASSWORD)
+    if not (user_ok and password_ok):
+        return templates.TemplateResponse("login.html", {
+            "request": request,
+            "error": "Неверный логин или пароль. Проверьте раскладку и попробуйте ещё раз.",
+        }, status_code=401)
+    request.session.clear()
+    request.session["username"] = APP_USER
+    return RedirectResponse("/", status_code=303)
+
+
+@app.post("/logout")
+def logout(request: Request):
+    request.session.clear()
+    return RedirectResponse("/login", status_code=303)
 
 
 def is_safe_query(query: str) -> bool:
