@@ -30,7 +30,7 @@ SEARCH_QUERY_TIMEOUT = 6
 SEARCH_TOTAL_TIMEOUT = 9
 SEARCH_WORKERS = 8
 SOCIAL_SITES = ["instagram.com", "tiktok.com", "x.com", "youtube.com", "reddit.com", "github.com", "t.me", "facebook.com"]
-app = FastAPI(title="OSINT Hunter Web", version="1.6.1")
+app = FastAPI(title="OSINT Hunter Web", version="1.6.2")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
@@ -104,8 +104,16 @@ def _run_platform_search(search_query: str, kind: str) -> tuple[str, list]:
             backend="bing,brave,google,yahoo",
             region=region,
         )
-        found = list(items or [])
-        logger.info("Search provider returned %s candidates for %s", len(found), search_query[:120])
+        try:
+            found = list(items or [])
+        except Exception as exc:
+            # DDGS raises "No results found" for a valid empty search.
+            # Treat that as an empty result set, not as provider downtime.
+            if "no results found" in str(exc).casefold():
+                logger.info("Search provider returned zero candidates for a platform query")
+                return search_query, []
+            raise
+        logger.info("Search provider returned %s candidates for a platform query", len(found))
         return search_query, found
 
 
