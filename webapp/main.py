@@ -1,6 +1,7 @@
 import io
 import re
 import logging
+from concurrent.futures import ThreadPoolExecutor, wait, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -25,8 +26,11 @@ logger = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).resolve().parent
 MAX_QUERY_LENGTH = 180
 MAX_RESULTS = 12
+SEARCH_QUERY_TIMEOUT = 6
+SEARCH_TOTAL_TIMEOUT = 9
+SEARCH_WORKERS = 8
 SOCIAL_SITES = ["instagram.com", "tiktok.com", "x.com", "youtube.com", "reddit.com", "github.com", "t.me", "facebook.com"]
-app = FastAPI(title="OSINT Hunter Web", version="1.5.2")
+app = FastAPI(title="OSINT Hunter Web", version="1.6.0")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
@@ -86,20 +90,31 @@ def _matches_query(query: str, item: dict, kind: str) -> bool:
     return bool(tokens) and all(token in haystack for token in tokens)
 
 
+def _run_platform_search(search_query: str, kind: str) -> tuple[str, list]:
+    """Run one bounded public search in an isolated client."""
+    region = "ru-ru" if kind == "phone" else "wt-wt"
+    # Bing is tried first because the current Render runtime repeatedly times
+    # out against DuckDuckGo's HTML endpoint. Each worker has its own client.
+    with DDGS(timeout=SEARCH_QUERY_TIMEOUT) as ddgs:
+        items = ddgs.text(
+            search_query,
+            max_results=4,
+            backend="bing",
+            region=region,
+        )
+        return search_query, list(items or [])
+
+
 def collect_results(query: str, mode: str = "auto") -> tuple[str, str, list]:
     kind, label, detected_query = detect_input(query)
     if mode == "social":
         kind, label = "username", "Публичный никнейм"
 
-    # Search only public profile pages on named social platforms. This deliberately
-    # excludes generic articles, directories, scraped people-search sites and forums
-    # hosted elsewhere; a result is still only a candidate, not identity proof.
     if kind == "domain":
         host = urlparse(query if "://" in query else "https://" + query).hostname or query
         search_term = f'"{host}"'
     elif kind == "phone":
-        # Search both the entered form and digits-only form: public pages
-        # often format the same number differently.
+        # Normalize correctly: remove every non-digit character.
         digits = re.sub(r"\\D", "", query)
         search_term = f'"{query}" OR "{digits}"'
     else:
@@ -109,17 +124,22 @@ def collect_results(query: str, mode: str = "auto") -> tuple[str, str, list]:
     results, seen = [], set()
     successful_queries = 0
     failed_queries = 0
-    # DDGS auto mode manages provider selection and avoids a known failure mode
-    # where one backend exception can discard results from other parallel engines.
-    backend_choice = "auto"
-    with DDGS(timeout=15) as ddgs:
-        for search_query in search_queries:
+    executor = ThreadPoolExecutor(max_workers=SEARCH_WORKERS, thread_name_prefix="osint-search")
+    futures = {
+        executor.submit(_run_platform_search, search_query, kind): search_query
+        for search_query in search_queries
+    }
+    try:
+        done, pending = wait(futures, timeout=SEARCH_TOTAL_TIMEOUT)
+        for future in pending:
+            future.cancel()
+        for future in done:
             try:
-                items = ddgs.text(search_query, max_results=4, backend=backend_choice, region="ru-ru" if kind == "phone" else "wt-wt")
+                _, items = future.result()
                 successful_queries += 1
             except Exception as exc:
                 failed_queries += 1
-                logger.warning("Search backend failed for one platform query: %r", exc)
+                logger.warning("Search provider failed: %r", exc)
                 continue
 
             for item in items:
@@ -129,7 +149,8 @@ def collect_results(query: str, mode: str = "auto") -> tuple[str, str, list]:
                     continue
                 if not _is_social_profile_url(url) or url in seen:
                     continue
-                if not _matches_query(query if kind != "username" else query.lstrip("@"), item, kind):
+                match_query = query.lstrip("@") if kind == "username" else query
+                if not _matches_query(match_query, item, kind):
                     continue
                 seen.add(url)
                 results.append({
@@ -144,9 +165,17 @@ def collect_results(query: str, mode: str = "auto") -> tuple[str, str, list]:
                     break
             if len(results) >= MAX_RESULTS:
                 break
+        timed_out = len(pending)
+        if successful_queries == 0:
+            raise RuntimeError(
+                f"Search provider unavailable: failed={failed_queries}, timed_out={timed_out}"
+            )
+        if timed_out:
+            logger.warning("Search deadline reached; %s platform queries did not finish", timed_out)
+    finally:
+        # Do not keep the user's HTTP request waiting for slow provider threads.
+        executor.shutdown(wait=False, cancel_futures=True)
 
-    if successful_queries == 0 and failed_queries:
-        raise RuntimeError("All public search backends failed")
     return kind, label, results
 
 
@@ -232,4 +261,4 @@ def report(query: str):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "osint-hunter-web", "version": "1.5.2"}
+    return {"status": "ok", "service": "osint-hunter-web", "version": "1.6.0"}
