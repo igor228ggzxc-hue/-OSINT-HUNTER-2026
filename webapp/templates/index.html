@@ -17,9 +17,9 @@
       <p class="eyebrow">AUTHORIZED PUBLIC-SOURCE RESEARCH</p>
       <h1>One input. <em>Open sources.</em></h1>
       <p class="intro">Вставь имя, никнейм, email, телефон или сайт. Система сама определит тип запроса, выполнит подходящий поиск и соберёт найденные публичные источники.</p>
-      <form class="search" method="post" action="/search">
+      <form class="search" id="search-form" method="post" action="/search">
         <input name="query" maxlength="180" value="{{ query }}" placeholder="Имя, @username, email, телефон или домен…" required>
-        <button type="submit">НАЙТИ <span>↗</span></button>
+        <button type="submit" id="search-button">НАЙТИ <span>↗</span></button>
       </form>
       <p class="hint">Не вводите пароли, номера документов, домашние адреса или другие чувствительные данные.</p>
     </section>
@@ -45,7 +45,24 @@
     <section class="guardrails">
       <div class="shield">◇</div><div><b>Privacy by design</b><p>Поиск работает только с открытыми публикациями и индексируемыми страницами. Он не получает доступ к закрытым аккаунтам и не устанавливает владельца частного номера или email. Результаты — поисковые совпадения, а не подтверждённое досье.</p></div>
     </section>
-    <footer>OSINT HUNTER WEB <span>v1.4.0 · AUTO-DETECT + PDF REPORT</span></footer>
+    <footer>OSINT HUNTER WEB <span>v1.6.0 · AUTO-DETECT + PDF REPORT</span></footer>
+  <script>
+    (() => {
+      const form = document.getElementById("search-form");
+      const button = document.getElementById("search-button");
+      if (!form || !button) return;
+      form.addEventListener("submit", () => {
+        button.disabled = true;
+        button.textContent = "ИЩУ…";
+        button.setAttribute("aria-busy", "true");
+      });
+      window.addEventListener("pageshow", () => {
+        button.disabled = false;
+        button.textContent = "НАЙТИ ↗";
+        button.removeAttribute("aria-busy");
+      });
+    })();
+  </script>
   </main>
 </body>
 </html>
