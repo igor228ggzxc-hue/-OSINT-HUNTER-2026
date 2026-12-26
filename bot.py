@@ -56,9 +56,9 @@ async def search_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
     try:
         def run_search():
-            return list(DDGS(timeout=12).text(query, max_results=5))
+            return list(DDGS(timeout=45).text(query, max_results=5))
 
-        results = await asyncio.wait_for(asyncio.to_thread(run_search), timeout=18)
+        results = await asyncio.wait_for(asyncio.to_thread(run_search), timeout=55)
     except asyncio.TimeoutError:
         await update.message.reply_text("Поиск занял слишком много времени. Попробуй ещё раз.")
         return
