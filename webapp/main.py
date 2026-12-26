@@ -150,14 +150,14 @@ def report(query: str):
     story = [
         Paragraph("OSINT HUNTER — PUBLIC SOURCES REPORT", styles["ReportTitle"]),
         Spacer(1, 5*mm),
-        Paragraph(f"<b>Запрос:</b> {escape(query)}", styles["BodyText"]),
-        Paragraph(f"<b>Автоопределение:</b> {escape(label)}", styles["BodyText"]),
+        Paragraph(f"<b>Query:</b> {escape(unidecode(query))}", styles["BodyText"]),
+        Paragraph(f"<b>Auto-detected:</b> {escape(unidecode(label))}", styles["BodyText"]),
         Paragraph(f"<b>Сформировано (UTC):</b> {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')}", styles["BodyText"]),
         Paragraph(f"<b>Найдено источников:</b> {len(results)}", styles["BodyText"]),
         Spacer(1, 5*mm),
     ]
     if not results:
-        story.append(Paragraph("Поисковая система не вернула публичных результатов. Это не доказывает отсутствие информации.", styles["BodyText"]))
+        story.append(Paragraph("No public search results were returned. This does not prove that no information exists.", styles["BodyText"]))
     for index, item in enumerate(results, 1):
         title = unidecode(item["title"])
         snippet = unidecode(item["snippet"])
@@ -170,8 +170,8 @@ def report(query: str):
         ])
     story.extend([
         Spacer(1, 5*mm),
-        Paragraph("<b>Ограничения:</b> Отчёт содержит только ссылки и фрагменты, возвращённые поиском по открытым источникам. Совпадение имени, никнейма, email или номера не подтверждает личность, принадлежность контакта или достоверность сведений. Проверяйте первоисточники и контекст. Не используйте отчёт для преследования, доксинга или дискриминации.", styles["SmallBody"]),
-        Paragraph("Примечание: текст в PDF транслитерирован для совместимости шрифтов.", styles["SmallBody"]),
+        Paragraph("<b>Limitations:</b> This report contains only links and snippets returned by public-source search. A matching name, username, email, or phone number does not verify identity, contact ownership, or factual accuracy. Check primary sources and context. Do not use this report for harassment, doxxing, or discrimination.", styles["SmallBody"]),
+        Paragraph("Note: Russian text is transliterated in this PDF for font compatibility.", styles["SmallBody"]),
     ])
     doc.build(story)
     buffer.seek(0)
