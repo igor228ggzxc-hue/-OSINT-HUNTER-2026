@@ -30,7 +30,7 @@ SEARCH_QUERY_TIMEOUT = 6
 SEARCH_TOTAL_TIMEOUT = 9
 SEARCH_WORKERS = 8
 SOCIAL_SITES = ["instagram.com", "tiktok.com", "x.com", "youtube.com", "reddit.com", "github.com", "t.me", "facebook.com"]
-app = FastAPI(title="OSINT Hunter Web", version="1.6.0")
+app = FastAPI(title="OSINT Hunter Web", version="1.6.1")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
@@ -96,13 +96,17 @@ def _run_platform_search(search_query: str, kind: str) -> tuple[str, list]:
     # Bing is tried first because the current Render runtime repeatedly times
     # out against DuckDuckGo's HTML endpoint. Each worker has its own client.
     with DDGS(timeout=SEARCH_QUERY_TIMEOUT) as ddgs:
+        # Avoid DuckDuckGo: Render logs showed repeated timeouts against
+        # html.duckduckgo.com. Use ordered independent provider fallbacks.
         items = ddgs.text(
             search_query,
-            max_results=4,
-            backend="bing",
+            max_results=8,
+            backend="bing,brave,google,yahoo",
             region=region,
         )
-        return search_query, list(items or [])
+        found = list(items or [])
+        logger.info("Search provider returned %s candidates for %s", len(found), search_query[:120])
+        return search_query, found
 
 
 def collect_results(query: str, mode: str = "auto") -> tuple[str, str, list]:
@@ -261,4 +265,4 @@ def report(query: str):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "osint-hunter-web", "version": "1.6.0"}
+    return {"status": "ok", "service": "osint-hunter-web", "version": "1.6.1"}
