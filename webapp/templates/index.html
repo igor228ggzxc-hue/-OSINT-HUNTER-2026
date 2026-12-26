@@ -10,7 +10,7 @@
   <main class="shell">
     <header class="topbar">
       <div class="brand"><span class="mark">OH</span><div><b>OSINT HUNTER</b><small>PERSONAL INTELLIGENCE WORKSPACE</small></div></div>
-      <span class="status"><i></i> PRIVATE INSTANCE</span><form method="post" action="/logout" style="margin-left:auto"><button class="action secondary" type="submit">ВЫЙТИ</button></form>
+      <span class="status"><i></i> PUBLIC SEARCH</span>
     </header>
 
     <section class="hero">
@@ -41,48 +41,12 @@
       </section>
     {% elif query and not error %}<section class="notice">По этому запросу результатов не найдено.</section>{% endif %}
 
-    <section class="workspace">
-      <div class="section-head"><div><p class="eyebrow">CASE MANAGEMENT</p><h2>Дела расследований</h2></div><span class="count">{{ cases|length }} CASES</span></div>
-      <form class="panel form-grid" method="post" action="/cases">
-        <label>Название дела<input name="title" maxlength="100" placeholder="Например: Проверка публичного профиля" required></label>
-        <label>Псевдоним участника<input name="subject_alias" maxlength="80" placeholder="Например: Subject-001" required></label>
-        <label class="wide">Заметки<textarea name="notes" maxlength="3000" rows="2" placeholder="Цель проверки, объём согласия, ограничения..."></textarea></label>
-        <label class="consent wide"><input type="checkbox" name="consent" required> Подтверждаю, что имею разрешение на обработку материалов в рамках этого дела.</label>
-        <button class="action" type="submit">СОЗДАТЬ ДЕЛО +</button>
-      </form>
 
-      {% for case in cases %}
-        <article class="case-card">
-          <div class="case-title"><div><span class="case-id">CASE #{{ case.id }}</span><h3>{{ case.title }}</h3><p>Псевдоним: {{ case.subject_alias }} · {{ case.created_at[:10] }}</p></div>
-            <a class="source" href="/cases/{{ case.id }}/report.pdf">ЭКСПОРТ PDF ↓</a></div>
-          <form class="inline-form" method="post" action="/cases/{{ case.id }}/sources">
-            <input name="title" placeholder="Название публичного источника" maxlength="160" required>
-            <input name="url" type="url" placeholder="https://example.com/article" required>
-            <input name="notes" placeholder="Краткая заметка (необязательно)" maxlength="1000">
-            <button class="action" type="submit">ДОБАВИТЬ ИСТОЧНИК</button>
-          </form>
-          <form class="inline-form upload" method="post" enctype="multipart/form-data" action="/cases/{{ case.id }}/documents">
-            <label class="file-label">Документ для временного анализа (TXT / PDF / DOCX, до 5 МБ)<input type="file" name="document" accept=".txt,.pdf,.docx" required></label>
-            <button class="action secondary" type="submit">ИЗВЛЕЧЬ ТЕКСТ</button>
-          </form>
-        </article>
-      {% else %}
-        <div class="notice">Пока нет дел. Создай первое дело выше.</div>
-      {% endfor %}
-    </section>
-
-    {% if doc_preview %}
-      <section class="preview">
-        <div class="section-head"><div><p class="eyebrow">TEMPORARY DOCUMENT REVIEW</p><h2>{{ doc_preview.filename }}</h2></div><span class="count">NOT SAVED</span></div>
-        <pre>{{ doc_preview.text }}</pre>
-        <p class="hint">Текст показан только в этом ответе и не сохраняется в базе данных. Проверьте, что у вас есть право работать с документом.</p>
-      </section>
-    {% endif %}
 
     <section class="guardrails">
       <div class="shield">◇</div><div><b>Privacy by design</b><p>Используйте только законно полученные материалы и подтверждённое согласие. Загруженные файлы не сохраняются; извлечённый текст не записывается в базу. На бесплатном Render локальная база может сбрасываться при перезапуске или новом деплое.</p></div>
     </section>
-    <footer>OSINT HUNTER WEB <span>v1.2.0 · PUBLIC SOURCE SEARCH</span></footer>
+    <footer>OSINT HUNTER WEB <span>v1.3.0 · PUBLIC SOURCE SEARCH</span></footer>
   </main>
 </body>
 </html>
