@@ -14,6 +14,8 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET")
+PUBLIC_URL = os.getenv("RENDER_EXTERNAL_URL")
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -72,10 +74,11 @@ async def username(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     safe = quote(handle, safe="")
+    query = quote(f'"{handle}"')
     await update.message.reply_text(
         f"Публичная ссылка Telegram: https://t.me/{safe}\n"
-        f"Поиск в интернете: https://www.google.com/search?q={quote('"' + handle + '"')}\n"
-        f"Поиск в Bing: https://www.bing.com/search?q={quote('"' + handle + '"')}\n\n"
+        f"Поиск в интернете: https://www.google.com/search?q={query}\n"
+        f"Поиск в Bing: https://www.bing.com/search?q={query}\n\n"
         "Ссылки открывают обычный публичный поиск. Совпадение имени не доказывает, "
         "что найденные страницы принадлежат одному человеку."
     )
@@ -104,9 +107,13 @@ async def url_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
 def main() -> None:
     if not TOKEN:
-        raise RuntimeError(
-            "Не задан TELEGRAM_BOT_TOKEN. Добавь его в переменные окружения."
-        )
+        raise RuntimeError("Не задан TELEGRAM_BOT_TOKEN в переменных окружения.")
+    if not WEBHOOK_SECRET:
+        raise RuntimeError("Не задан WEBHOOK_SECRET в переменных окружения.")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", WEBHOOK_SECRET):
+        raise RuntimeError("WEBHOOK_SECRET должен содержать только буквы, цифры, _ или -.")
+    if not PUBLIC_URL:
+        raise RuntimeError("Render не передал RENDER_EXTERNAL_URL.")
 
     app = Application.builder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
@@ -114,8 +121,16 @@ def main() -> None:
     app.add_handler(CommandHandler("phone", phone))
     app.add_handler(CommandHandler("username", username))
     app.add_handler(CommandHandler("url", url_command))
-    logger.info("OSINT Hunter started")
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
+
+    logger.info("Starting OSINT Hunter webhook")
+    app.run_webhook(
+        listen="0.0.0.0",
+        port=int(os.getenv("PORT", "10000")),
+        url_path="telegram",
+        webhook_url=f"{PUBLIC_URL.rstrip('/')}/telegram",
+        secret_token=WEBHOOK_SECRET,
+        allowed_updates=Update.ALL_TYPES,
+    )
 
 
 if __name__ == "__main__":
