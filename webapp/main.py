@@ -26,7 +26,7 @@ BASE_DIR = Path(__file__).resolve().parent
 MAX_QUERY_LENGTH = 180
 MAX_RESULTS = 12
 SOCIAL_SITES = ["instagram.com", "tiktok.com", "x.com", "youtube.com", "reddit.com", "github.com", "t.me", "facebook.com"]
-app = FastAPI(title="OSINT Hunter Web", version="1.5.1")
+app = FastAPI(title="OSINT Hunter Web", version="1.5.2")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
@@ -97,6 +97,11 @@ def collect_results(query: str, mode: str = "auto") -> tuple[str, str, list]:
     if kind == "domain":
         host = urlparse(query if "://" in query else "https://" + query).hostname or query
         search_term = f'"{host}"'
+    elif kind == "phone":
+        # Search both the entered form and digits-only form: public pages
+        # often format the same number differently.
+        digits = re.sub(r"\\D", "", query)
+        search_term = f'"{query}" OR "{digits}"'
     else:
         search_term = detected_query
 
@@ -104,17 +109,17 @@ def collect_results(query: str, mode: str = "auto") -> tuple[str, str, list]:
     results, seen = [], set()
     successful_queries = 0
     failed_queries = 0
-    # Use several independent search backends in order. A temporary outage or
-    # rate limit at one engine must not abort the entire eight-platform lookup.
-    backend_chain = "google, brave, bing, yahoo, yandex"
+    # DDGS auto mode manages provider selection and avoids a known failure mode
+    # where one backend exception can discard results from other parallel engines.
+    backend_choice = "auto"
     with DDGS(timeout=15) as ddgs:
         for search_query in search_queries:
             try:
-                items = ddgs.text(search_query, max_results=4, backend=backend_chain, region="wt-wt")
+                items = ddgs.text(search_query, max_results=4, backend=backend_choice, region="ru-ru" if kind == "phone" else "wt-wt")
                 successful_queries += 1
             except Exception as exc:
                 failed_queries += 1
-                logger.warning("Search backend failed for one platform query: %s", type(exc).__name__)
+                logger.warning("Search backend failed for one platform query: %r", exc)
                 continue
 
             for item in items:
@@ -227,4 +232,4 @@ def report(query: str):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "osint-hunter-web", "version": "1.5.1"}
+    return {"status": "ok", "service": "osint-hunter-web", "version": "1.5.2"}
