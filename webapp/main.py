@@ -23,7 +23,7 @@ BASE_DIR = Path(__file__).resolve().parent
 MAX_QUERY_LENGTH = 180
 MAX_RESULTS = 12
 SOCIAL_SITES = ["instagram.com", "tiktok.com", "x.com", "youtube.com", "reddit.com", "github.com", "t.me", "facebook.com"]
-app = FastAPI(title="OSINT Hunter Web", version="1.4.0")
+app = FastAPI(title="OSINT Hunter Web", version="1.5.0")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
@@ -59,42 +59,62 @@ def is_safe_query(query: str) -> bool:
     return not any(re.search(pattern, q) for pattern in blocked)
 
 
+def _is_social_profile_url(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower().removeprefix("www.")
+    return any(host == site or host.endswith("." + site) for site in SOCIAL_SITES)
+
+
+def _matches_query(query: str, item: dict, kind: str) -> bool:
+    haystack = " ".join([
+        str(item.get("title") or ""),
+        str(item.get("body") or ""),
+        str(item.get("href") or ""),
+    ]).casefold()
+    if kind == "email":
+        return query.casefold() in haystack
+    if kind == "phone":
+        digits = re.sub(r"\\D", "", query)
+        found_digits = re.sub(r"\\D", "", haystack)
+        return len(digits) >= 7 and digits in found_digits
+    tokens = [t.casefold() for t in re.findall(r"[\\w@.-]+", query) if len(t) > 1]
+    return bool(tokens) and all(token in haystack for token in tokens)
+
+
 def collect_results(query: str, mode: str = "auto") -> tuple[str, str, list]:
     kind, label, detected_query = detect_input(query)
     if mode == "social":
         kind, label = "username", "Публичный никнейм"
-    if kind == "username":
-        search_queries = [f"site:{site} {detected_query}" for site in SOCIAL_SITES]
-        source_label = "Публичный профиль / соцсеть"
-    elif kind == "email":
-        search_queries = [f'{detected_query} (contact OR публикация OR упоминание)']
-        source_label = "Публичное упоминание email"
-    elif kind == "phone":
-        search_queries = [f'{detected_query} (публикация OR объявление OR контакт)']
-        source_label = "Публичное упоминание номера"
-    elif kind == "domain":
-        host = urlparse(query if "://" in query else "https://" + query).hostname or query
-        search_queries = [f'"{host}"']
-        source_label = "Публичное упоминание сайта / домена"
-    else:
-        search_queries = [f'{detected_query} (публикация OR интервью OR статья OR профиль)']
-        source_label = "Публичное упоминание / веб-страница"
 
+    # Search only public profile pages on named social platforms. This deliberately
+    # excludes generic articles, directories, scraped people-search sites and forums
+    # hosted elsewhere; a result is still only a candidate, not identity proof.
+    if kind == "domain":
+        host = urlparse(query if "://" in query else "https://" + query).hostname or query
+        search_term = f'"{host}"'
+    else:
+        search_term = detected_query
+
+    search_queries = [f"site:{site} {search_term}" for site in SOCIAL_SITES]
     results, seen = [], set()
     with DDGS(timeout=25) as ddgs:
         for search_query in search_queries:
-            for item in ddgs.text(search_query, max_results=2 if kind == "username" else MAX_RESULTS):
+            for item in ddgs.text(search_query, max_results=4):
                 url = str(item.get("href") or "").strip()
                 parsed = urlparse(url)
-                if parsed.scheme not in ("http", "https") or not parsed.hostname or url in seen:
+                if parsed.scheme not in ("http", "https") or not parsed.hostname:
+                    continue
+                if not _is_social_profile_url(url) or url in seen:
+                    continue
+                if not _matches_query(query if kind != "username" else query.lstrip("@"), item, kind):
                     continue
                 seen.add(url)
                 results.append({
-                    "title": str(item.get("title") or "Без названия")[:180],
+                    "title": str(item.get("title") or "Публичная страница")[:180],
                     "url": url,
                     "snippet": str(item.get("body") or "")[:700],
                     "domain": parsed.hostname,
-                    "source_type": source_label,
+                    "source_type": "Кандидат публичного профиля",
+                    "match_note": "Совпадение найдено в открытом заголовке, описании или URL; принадлежность человеку не подтверждена.",
                 })
                 if len(results) >= MAX_RESULTS:
                     break
@@ -170,7 +190,7 @@ def report(query: str):
         ])
     story.extend([
         Spacer(1, 5*mm),
-        Paragraph("<b>Limitations:</b> This report contains only links and snippets returned by public-source search. A matching name, username, email, or phone number does not verify identity, contact ownership, or factual accuracy. Check primary sources and context. Do not use this report for harassment, doxxing, or discrimination.", styles["SmallBody"]),
+        Paragraph("<b>Limitations:</b> This report contains only candidate public pages on selected social platforms. A text match does not verify identity, account ownership, contact ownership, or factual accuracy. Check each profile directly and use only with appropriate consent. Do not use this report for harassment, doxxing, or discrimination.", styles["SmallBody"]),
         Paragraph("Note: Russian text is transliterated in this PDF for font compatibility.", styles["SmallBody"]),
     ])
     doc.build(story)
@@ -183,4 +203,4 @@ def report(query: str):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "osint-hunter-web", "version": "1.4.0"}
+    return {"status": "ok", "service": "osint-hunter-web", "version": "1.5.0"}
