@@ -115,7 +115,7 @@ def collect_results(query: str, mode: str = "auto") -> tuple[str, str, list]:
         search_term = f'"{host}"'
     elif kind == "phone":
         # Normalize correctly: remove every non-digit character.
-        digits = re.sub(r"\\D", "", query)
+        digits = re.sub(r"\D", "", query)
         search_term = f'"{query}" OR "{digits}"'
     else:
         search_term = detected_query
