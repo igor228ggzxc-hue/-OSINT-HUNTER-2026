@@ -32,3 +32,33 @@ A matching username or search result is not proof of identity. Phone-number vali
 4. Run: `python bot.py`.
 
 Never commit your real token or the `.env` file.
+
+
+## OSINT Hunter Web (personal instance)
+
+A separate FastAPI web app lives in `webapp/`. It does not change the Telegram bot service.
+
+### Web features
+- Password-protected personal workspace (HTTP Basic over the hosting provider's HTTPS endpoint).
+- Public-source web search.
+- Consent-confirmed case creation using a subject alias.
+- Add and organize public source links in each case.
+- Temporary text extraction from TXT, PDF, and DOCX uploads (maximum 5 MB). Uploaded files and extracted text are not stored in the database.
+- PDF export of case notes and source links.
+
+### Deploy the web app on Render
+1. In Render, create a **new Blueprint instance** from this repository.
+2. Select `render-web.yaml` as the Blueprint file (keep the existing `render.yaml` for the Telegram bot).
+3. Set `OSINT_WEB_PASSWORD` to a long, unique password in the web service Environment settings. Do not share it or commit it.
+4. Deploy and open the web service URL. The username defaults to `admin`; you can change `OSINT_WEB_USER` in Environment settings.
+5. The `/health` endpoint should return a small JSON status response.
+
+For local development:
+```bash
+pip install -r requirements-web.txt
+OSINT_WEB_PASSWORD='choose-a-long-password' uvicorn webapp.main:app --reload
+```
+
+**Storage note:** the default SQLite database is stored at `/tmp/osint_hunter.sqlite3`. Render Free filesystems are ephemeral, so case records may be lost after a restart or redeploy. Do not upload highly sensitive documents; document text is displayed for review only and is not retained.
+
+Only process information you are legally authorized to review and have consent to handle. This app is not designed to access private databases, bypass access controls, or expose hidden personal information.
