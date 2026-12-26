@@ -88,20 +88,20 @@ def require_login(request: Request) -> str:
 def login_page(request: Request, error: str = ""):
     if request.session.get("username") == APP_USER:
         return RedirectResponse("/", status_code=303)
-    return templates.TemplateResponse("login.html", {"request": request, "error": error})
+    return templates.TemplateResponse(request=request, name="login.html", context={"request": request, "error": error})
 
 
 @app.post("/login", response_class=HTMLResponse)
 def login(request: Request, username: str = Form(...), password: str = Form(...)):
     if not APP_PASSWORD:
-        return templates.TemplateResponse("login.html", {
+        return templates.TemplateResponse(request=request, name="login.html", context={
             "request": request,
             "error": "Вход временно недоступен. Пароль сервера ещё не настроен.",
         }, status_code=503)
     user_ok = hmac.compare_digest(username.strip(), APP_USER)
     password_ok = hmac.compare_digest(password, APP_PASSWORD)
     if not (user_ok and password_ok):
-        return templates.TemplateResponse("login.html", {
+        return templates.TemplateResponse(request=request, name="login.html", context={
             "request": request,
             "error": "Неверный логин или пароль. Проверьте раскладку и попробуйте ещё раз.",
         }, status_code=401)
@@ -139,7 +139,7 @@ def page_context(request, **extra):
 
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request, _: str = Depends(require_login)):
-    return templates.TemplateResponse("index.html", page_context(request))
+    return templates.TemplateResponse(request=request, name="index.html", context=page_context(request))
 
 
 @app.post("/search", response_class=HTMLResponse)
@@ -177,7 +177,7 @@ def search(request: Request, query: str = Form(...), search_mode: str = Form("we
                         break
         except Exception:
             error = "Поисковый провайдер временно недоступен. Попробуйте позже."
-    return templates.TemplateResponse("index.html", page_context(request, results=results, query=query, error=error, search_mode=search_mode))
+    return templates.TemplateResponse(request=request, name="index.html", context=page_context(request, results=results, query=query, error=error, search_mode=search_mode))
 
 
 @app.post("/cases")
@@ -268,7 +268,7 @@ async def analyze_document(
         preview = {"case_id": case_id, "filename": Path(document.filename or "document").name,
                    "text": f"Не удалось прочитать файл: {str(exc)[:240]}"}
     # The uploaded bytes and extracted text are not written to disk or database.
-    return templates.TemplateResponse("index.html", page_context(request, doc_preview=preview))
+    return templates.TemplateResponse(request=request, name="index.html", context=page_context(request, doc_preview=preview))
 
 
 def latin_safe(value: str) -> str:
